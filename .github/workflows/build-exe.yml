@@ -24,24 +24,29 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Inject API key for build
+      - name: Inject API key and build EXE
         shell: pwsh
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          $path = "gemini_overlay.py"
+          $pyFile = Get-ChildItem -Recurse -Filter "*.py" |
+            Where-Object { $_.FullName -notmatch "\\(\.git|venv|__pycache__|build|dist)\\" } |
+            Select-Object -First 1
+
+          if (-not $pyFile) {
+            throw "Не найден ни один .py файл в репозитории"
+          }
+
+          $path = $pyFile.FullName
           $content = Get-Content -Raw -Encoding UTF8 $path
           $safeKey = $env:GEMINI_API_KEY.Replace("'", "''")
-          $target = 'EMBEDDED_API_KEY = ""'
-          $replacement = "EMBEDDED_API_KEY = '$safeKey'"
-          if (-not $content.Contains($target)) {
-            throw "Target line not found in gemini_overlay.py"
-          }
-          $updated = $content.Replace($target, $replacement)
-          Set-Content -Path $path -Value $updated -Encoding UTF8
 
-      - name: Build single-file EXE
-        run: pyinstaller --onefile --noconsole --clean --name gemini gemini_overlay.py
+          if ($content.Contains('EMBEDDED_API_KEY = ""')) {
+            $content = $content.Replace('EMBEDDED_API_KEY = ""', "EMBEDDED_API_KEY = '$safeKey'")
+            Set-Content -Path $path -Value $content -Encoding UTF8
+          }
+
+          pyinstaller --onefile --noconsole --clean --name gemini $path
 
       - name: Upload Release asset
         if: startsWith(github.ref, 'refs/tags/')
