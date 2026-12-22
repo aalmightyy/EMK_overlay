@@ -25,10 +25,20 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Inject API key for build
+        shell: pwsh
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python -c "import os, pathlib; p = pathlib.Path('gemini_overlay.py'); p.write_text(p.read_text(encoding='utf-8').replace('EMBEDDED_API_KEY = \"\"', f'EMBEDDED_API_KEY = {os.environ[\"GEMINI_API_KEY\"]!r}'), encoding='utf-8')"
+          $path = "gemini_overlay.py"
+          $content = Get-Content -Raw -Encoding UTF8 $path
+          $safeKey = $env:GEMINI_API_KEY.Replace("'", "''")
+          $target = 'EMBEDDED_API_KEY = ""'
+          $replacement = "EMBEDDED_API_KEY = '$safeKey'"
+          if (-not $content.Contains($target)) {
+            throw "Target line not found in gemini_overlay.py"
+          }
+          $updated = $content.Replace($target, $replacement)
+          Set-Content -Path $path -Value $updated -Encoding UTF8
 
       - name: Build single-file EXE
         run: pyinstaller --onefile --noconsole --clean --name gemini gemini_overlay.py
