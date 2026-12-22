@@ -7,9 +7,18 @@ from google.genai import types
 from PIL import Image, ImageGrab
 from pynput import keyboard
 
-# Клиент автоматически подтянет GEMINI_API_KEY из переменных среды
-client = genai.Client()
-MODEL = "gemini-3.5-flash-lite"  # быстрая и дешёвая для скриншотов
+EMBEDDED_API_KEY = ""  # в репозитории пусто; при сборке подставляется из Secrets
+
+
+def create_client() -> genai.Client:
+    api_key = os.getenv("GEMINI_API_KEY") or EMBEDDED_API_KEY
+    if not api_key:
+        raise RuntimeError("Не задан GEMINI_API_KEY")
+    return genai.Client(api_key=api_key)
+
+
+client = create_client()
+MODEL = "gemini-3.5-flash-lite"
 PROMPT = "Кратко и по делу ответь на вопрос или объясни, что изображено на скриншоте. Без воды."
 
 root = None
@@ -85,7 +94,7 @@ def start_selection():
         overlay.destroy()
 
         if (x2 - x1) < 10 or (y2 - y1) < 10:
-            return  # случайный клик
+            return
 
         root.update()
         img = ImageGrab.grab(bbox=(x1, y1, x2, y2), all_screens=True)
@@ -104,14 +113,13 @@ def on_hotkey():
 def main():
     global root
     root = tk.Tk()
-    root.withdraw()  # прячем главное окно
+    root.withdraw()
 
     listener = keyboard.GlobalHotKeys({
         "<ctrl>+<alt>+q": on_hotkey,
     })
     listener.start()
 
-    print("Скрипт запущен. Жми Ctrl+Alt+Q для выделения области.")
     root.mainloop()
 
 
