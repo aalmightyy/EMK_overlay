@@ -25,10 +25,10 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Build single-file EXE
-        run: pyinstaller --onefile --noconsole --clean --name gemini_overlay gemini_overlay.py
+        run: pyinstaller --onefile --noconsole --clean --name gemini gemini.py
 
       - name: Upload Release asset
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/gemini_overlay.exe
+          files: dist/gemini.exe
